@@ -17,6 +17,8 @@ import { normalizeCode, type GuestGroup, type Rsvp } from "./rsvp-schema";
  */
 export const GUESTS_TAB = "Guests";
 export const SHEET_TAB = "RSVPs";
+/** Optional tab for sending invitations: name, personal link, message, Sent. */
+export const LINKS_TAB = "Links";
 const GUEST_HEADERS = ["Name", "Plus One", "Plus One Name", "Group", "Code", "Role"];
 const RSVP_HEADERS = ["Timestamp", "Name", "Attending", "Plus One", "Message", "Code", "Group"];
 const GROUP_LABEL: Record<GuestGroup, string> = { guest: "Guest", family: "Family", entourage: "Entourage" };
@@ -384,4 +386,73 @@ export async function syncSavedSeats(): Promise<{ added: number; removed: number
     });
   }
   return { added: toAdd.length, removed: toRemove.length };
+}
+
+/**
+ * If the sheet has a "Links" tab, adds every invitation that isn't in it yet
+ * to the bottom: Name / With / Group / Role looked up live from the Guests tab
+ * (by code), the personal link, a ready-to-send message and a Sent checkbox.
+ * Returns how many were added.
+ */
+export async function appendMissingLinks(siteUrl: string, message: (link: string) => string): Promise<number> {
+  const { sheets, spreadsheetId } = getClient();
+  const meta = await sheets.spreadsheets.get({ spreadsheetId, fields: "sheets.properties(sheetId,title)" });
+  const sheetId = meta.data.sheets?.find((s) => s.properties?.title === LINKS_TAB)?.properties?.sheetId;
+  if (sheetId == null) return 0;
+
+  const res = await sheets.spreadsheets.values.batchGet({
+    spreadsheetId,
+    ranges: [range(GUESTS_TAB, "A2:F"), range(LINKS_TAB, "A:E")],
+  });
+  const guests = parseGuests(res.data.valueRanges?.[0]?.values).filter((g) => g.code);
+  const linkRows = res.data.valueRanges?.[1]?.values ?? [];
+  const listed = new Set(linkRows.map((r) => /i=([A-Z0-9]+)/.exec(cell(r[4]))?.[1]).filter(Boolean));
+  const missing = guests.filter((g) => !listed.has(g.code));
+  if (!missing.length) return 0;
+
+  const start = linkRows.length + 1; // the first empty row
+  const end = start + missing.length - 1;
+  const look = (row: number, col: string) =>
+    `INDEX(${GUESTS_TAB}!$${col}:$${col}, MATCH(REGEXEXTRACT($E${row}, "i=([A-Z0-9]+)"), ${GUESTS_TAB}!$E:$E, 0))`;
+  const values = missing.map((g, i) => {
+    const row = start + i;
+    const link = `${siteUrl.replace(/\/+$/, "")}/?i=${g.code}`;
+    return [
+      `=IFERROR(${look(row, "A")}, "")`,
+      `=IFERROR(${look(row, "C")} & "", "")`,
+      `=IFERROR(IF(${look(row, "D")} & "" = "", "Guest", ${look(row, "D")}), "")`,
+      `=IFERROR(${look(row, "F")} & "", "")`,
+      link,
+      message(link),
+      false,
+    ];
+  });
+  // names are never written here (they're looked up), so nothing a guest list holds is read as a formula
+  await sheets.spreadsheets.values.update({
+    spreadsheetId,
+    range: range(LINKS_TAB, `A${start}:G${end}`),
+    valueInputOption: "USER_ENTERED",
+    requestBody: { values },
+  });
+  await sheets.spreadsheets.batchUpdate({
+    spreadsheetId,
+    requestBody: {
+      requests: [
+        {
+          setDataValidation: {
+            range: { sheetId, startRowIndex: start - 1, endRowIndex: end, startColumnIndex: 6, endColumnIndex: 7 },
+            rule: { condition: { type: "BOOLEAN" }, showCustomUi: true },
+          },
+        },
+        {
+          repeatCell: {
+            range: { sheetId, startRowIndex: start - 1, endRowIndex: end, startColumnIndex: 5, endColumnIndex: 6 },
+            cell: { userEnteredFormat: { wrapStrategy: "CLIP" } },
+            fields: "userEnteredFormat.wrapStrategy",
+          },
+        },
+      ],
+    },
+  });
+  return missing.length;
 }

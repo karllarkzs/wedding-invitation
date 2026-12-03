@@ -132,12 +132,12 @@ Visit **`/admin`** and sign in with `ADMIN_PASSWORD`.
 - Totals at the top: **coming** (people, including family, entourage and +1s), **declined**, **waiting** (no reply yet) and **invited**
 - One row per guest: their reply, their +1's name, their note, and when they replied. **Search** (name, +1, note), **filter** (All / Coming / Declined / Waiting) and **sort** by Guest, Reply or Replied
 - **Copy link** copies the guest's personal link to paste into Messenger or Viber (on a phone there's also a **Share** button). Links use `NEXT_PUBLIC_SITE_URL` (or the Netlify address), so they point at the live site.
-- **Open Google Sheet** opens the spreadsheet. **Refresh** re-reads it, and gives any newly added guest their personal link.
+- **Open Google Sheet** opens the spreadsheet. **Refresh** re-reads it and does the sheet update right away (new guests' links, family/entourage in the RSVPs tab, the Links tab); otherwise it happens on its own every 5 minutes.
 
 ### Sending invitations
-1. Add each guest to the **Guests** tab (Name, Plus One: Yes or No, and Group: Guest, Family or Entourage).
-2. Open **/admin** and press **Refresh**. Every new guest gets a random 6-character code, like `K7F2QX`. (Codes are only created when you press Refresh, so the link you copy never changes afterwards.)
-3. Press **Copy link** next to a guest and send it to them. Their link opens with their name already on the RSVP.
+1. Add each guest to the **Guests** tab (Name, Plus One: Yes or No, and Group: Guest, Family or Entourage). On the live site the sheet updates itself every 5 minutes (`netlify/functions/sheet-sync.mjs`): new guests get their code, family/entourage are listed in the RSVPs tab, and new invitations are added to the **Links** tab if you have one. Press **Refresh** in /admin to do it right away.
+2. Every new guest gets a random 6-character code, like `K7F2QX`, in the Code column. Codes are only ever created by that sync or by Refresh, never by someone opening a page, so the link you copy never changes afterwards.
+3. Copy their link from the **Links** tab (with a ready-to-send message), or press **Copy link** next to them in /admin, and send it to them. Their link opens with their name already on the RSVP.
 
 How +1s are enforced: whether a guest may bring a +1 comes only from the Guests tab, checked on the server. Guests without one never see the option, and a reply that tries to add one anyway is refused. Someone who opens the plain site link (without a code) can see the invitation, but the RSVP asks them to use their personal link. To change a guest's +1, change their Plus One cell; their link stays the same. If a link is ever shared by mistake, clear that guest's Code cell and press Refresh to give them a new one (the old link stops working).
 

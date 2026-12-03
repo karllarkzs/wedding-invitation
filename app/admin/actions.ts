@@ -12,7 +12,7 @@ import {
   passwordMatches,
 } from "@/lib/auth";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
-import { assignMissingCodes, syncSavedSeats } from "@/lib/sheets";
+import { syncSheet } from "@/lib/sheet-sync";
 
 export type LoginState = { error: string | null };
 
@@ -48,16 +48,24 @@ export async function logout() {
 
 /**
  * Refresh in /admin: gives guests added to the sheet since last time their
- * personal link code, and lists family and entourage in the RSVPs tab.
+ * personal link code, lists family and entourage in the RSVPs tab, and adds
+ * new invitations to the Links tab. (The same also runs every few minutes on
+ * its own; Refresh is for when you want it right away.)
  */
-export async function createMissingLinks(): Promise<{ added: number; seatsAdded: number; seatsRemoved: number; error: string | null }> {
-  if (!(await isAdmin())) return { added: 0, seatsAdded: 0, seatsRemoved: 0, error: "Please sign in again." };
+export async function createMissingLinks(): Promise<{
+  added: number;
+  seatsAdded: number;
+  seatsRemoved: number;
+  linksAdded: number;
+  error: string | null;
+}> {
+  const none = { added: 0, seatsAdded: 0, seatsRemoved: 0, linksAdded: 0 };
+  if (!(await isAdmin())) return { ...none, error: "Please sign in again." };
   try {
-    const added = await assignMissingCodes();
-    const seats = await syncSavedSeats();
-    return { added, seatsAdded: seats.added, seatsRemoved: seats.removed, error: null };
+    const r = await syncSheet();
+    return { added: r.codes, seatsAdded: r.seatsAdded, seatsRemoved: r.seatsRemoved, linksAdded: r.links, error: null };
   } catch (err) {
     console.error("[admin] Failed to refresh:", err);
-    return { added: 0, seatsAdded: 0, seatsRemoved: 0, error: "Couldn't update the Google Sheet. Please try again." };
+    return { ...none, error: "Couldn't update the Google Sheet. Please try again." };
   }
 }

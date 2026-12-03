@@ -20,6 +20,21 @@ function safeEqual(a: string, b: string) {
   return timingSafeEqual(ha, hb);
 }
 
+/**
+ * The key the scheduled sheet sync (netlify/functions/sheet-sync.mjs) sends to
+ * /api/sheet-sync: a signature made with the admin secret, so the secret
+ * itself never travels. Null when no admin secret is set.
+ */
+export function sheetSyncKey() {
+  const key = secret();
+  return key ? sign("sheet-sync", key) : null;
+}
+
+export function sheetSyncKeyMatches(input: string | null) {
+  const key = sheetSyncKey();
+  return Boolean(key && input) && safeEqual(input!, key!);
+}
+
 export function adminConfigured() {
   return Boolean(process.env.ADMIN_PASSWORD);
 }

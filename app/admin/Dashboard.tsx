@@ -127,6 +127,7 @@ export function Dashboard({ rows, sheetUrl, siteUrl, error }: Props) {
                 res.added && `Created ${res.added} new personal link${res.added === 1 ? "" : "s"}.`,
                 res.seatsAdded && `Added ${res.seatsAdded} family/entourage to the RSVPs tab.`,
                 res.seatsRemoved && `Removed ${res.seatsRemoved} who are no longer family/entourage from the RSVPs tab.`,
+                res.linksAdded && `Added ${res.linksAdded} to the Links tab.`,
               ].filter(Boolean);
               setNotice(res.error ?? (done.length ? done.join(" ") : "Up to date."));
               router.refresh();
@@ -145,8 +146,8 @@ export function Dashboard({ rows, sheetUrl, siteUrl, error }: Props) {
 
       <p className="mx-auto mt-5 max-w-xl text-balance text-center text-[1rem] leading-relaxed text-ink-soft">
         Add guests in the <strong className="text-ink">Guests</strong> tab of the Google Sheet (their name, and{" "}
-        <strong className="text-ink">Plus One</strong>: Yes or No), then press Refresh. Each new guest gets a personal link
-        below.
+        <strong className="text-ink">Plus One</strong>: Yes or No). Within about 5 minutes each new guest gets a personal
+        link, here and in the Links tab. Press Refresh to do it right away.
       </p>
       {notice && (
         <p role="status" className="mt-3 text-center text-[0.95rem] font-semibold text-sage-deep">
@@ -155,8 +156,9 @@ export function Dashboard({ rows, sheetUrl, siteUrl, error }: Props) {
       )}
       {!error && needsLink > 0 && (
         <p className="mx-auto mt-4 max-w-xl rounded-2xl bg-candle-soft px-5 py-3 text-center text-[1rem] text-ink">
-          {needsLink === 1 ? "1 new guest doesn't" : `${needsLink} new guests don't`} have a link yet. Press{" "}
-          <strong>Refresh</strong> to create {needsLink === 1 ? "it" : "them"}.
+          {needsLink === 1 ? "1 new guest doesn't" : `${needsLink} new guests don't`} have a link yet. It&rsquo;s made
+          automatically within about 5 minutes, or press <strong>Refresh</strong> to create {needsLink === 1 ? "it" : "them"}{" "}
+          now.
         </p>
       )}
       {!error && needsLink === 0 && needsSeat > 0 && (
